@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card form-card"><div class="eyebrow">RECORD CHANGED</div><h1>Refresh the expense</h1>
+<p>{{ message }}</p><a class="button" href="{{ url_for('main.group', group_id=group_id) }}">Return to group</a></section>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block content %}
+<a class="back" href="{{ url_for('main.group', group_id=group.id) }}">← {{ group.name }}</a>
+<div class="eyebrow">GROUP LEDGER</div><h1>Confirmed payments</h1>
+<section class="card">{% for p in payments|reverse %}
+<div class="row"><div><b>{{ names[p.sender_id] }} → {{ names[p.receiver_id] }}</b>
+<div class="muted detail">{{ p.payment_date or p.confirmed_at[:10] }}{% if p.note %} · {{ p.note }}{% endif %}</div></div><b>{{ p.amount_paise|money }}</b></div>
+{% else %}<div class="empty">No payments recorded yet.</div>{% endfor %}</section>
+{% endblock %}

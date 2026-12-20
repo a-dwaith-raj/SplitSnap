@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}{{ group.name }} · SplitSnap{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('main.index') }}">← Your groups</a>
+<div class="section-head heading"><div><div class="eyebrow">GROUP OVERVIEW</div><h1>{{ group.name }}</h1><p>{{ group.description }}</p></div>
+{% if members|selectattr('is_active')|list %}<a class="button" href="{{ url_for('main.new_expense', group_id=group.id) }}">＋ Add expense</a>{% endif %}</div>
+<div class="stats"><div class="stat primary"><span>Total expenditure</span><strong>{{ total|money }}</strong></div><div class="stat"><span>Active members</span><strong>{{ members|selectattr('is_active')|list|length }}</strong></div><div class="stat"><span>Suggested transfers</span><strong>{{ suggestions|length }}</strong></div></div>
+<div class="dashboard"><div>
+<section class="card"><h2>Member balances</h2><p class="muted">Contributions minus shares, adjusted for confirmed payments.</p>
+{% for member in members %}{% set b = balances[member.id] %}
+<div class="row"><div><b>{{ member.name }}</b> {% if not member.is_active %}<small>Inactive</small>{% endif %}<div class="muted detail">Paid {{ b.paid|money }} · Share {{ b.assigned|money }}</div></div>
+<div class="balance">{% if b.net > 0 %}<span class="positive">Receives {{ b.net|money }}</span>{% elif b.net < 0 %}<span class="accent">Owes {{ (-b.net)|money }}</span>{% else %}<span class="muted">Settled</span>{% endif %}</div></div>
+{% else %}<div class="empty">Add members to start tracking balances.</div>{% endfor %}</section>
+<section class="card"><div class="section-head"><h2>Recent expenses</h2><a href="{{ url_for('main.history', group_id=group.id) }}">View all →</a></div>
+{% for e in recent %}<div class="row"><div><a href="{{ url_for('main.expense_detail', group_id=group.id, expense_id=e.id) }}"><b>{{ e.description }}</b></a><div class="muted detail">{{ e.category }} · {{ e.expense_date }} · {{ names[e.payer_id] }}</div></div><b>{{ e.amount_paise|money }}</b></div>
+{% else %}<div class="empty">No expenses yet. Add an expense once members are ready.</div>{% endfor %}</section>
+</div><div>
+<section class="card"><h2>Settlement suggestions</h2><p class="muted">Suggestions reflect confirmed payments. A suggestion alone does not record a payment.</p>
+{% if suggestions %}<a class="button" href="{{ url_for('main.new_payment', group_id=group.id) }}">Confirm a payment</a>{% endif %}
+{% for s in suggestions %}<div class="row"><div><b>{{ names[s['from']] }} → {{ names[s.to] }}</b></div><b>{{ s.amount|money }}</b></div>
+{% else %}<div class="empty">No outstanding balances to settle.</div>{% endfor %}</section>
+<section class="card"><div class="section-head"><h2>Confirmed payments</h2><a href="{{ url_for('main.payment_history', group_id=group.id) }}">View all →</a></div>
+{% for p in payments|reverse %}<div class="row"><span>{{ names[p.sender_id] }} → {{ names[p.receiver_id] }}</span><b>{{ p.amount_paise|money }}</b></div>
+{% else %}<div class="empty">No payments confirmed yet.</div>{% endfor %}</section>
+<section class="card"><h2>Manage members</h2>
+<form method="post" action="{{ url_for('main.add_member', group_id=group.id) }}"><label>Member name<input name="name" required maxlength="80" placeholder="Enter a name"></label><button>Add member</button></form>
+{% for m in members if m.is_active %}<div class="row"><span>{{ m.name }}</span><form method="post" action="{{ url_for('main.remove_member', group_id=group.id, member_id=m.id) }}"><button class="text-button" data-confirm="Deactivate this member? Their history will remain.">Remove</button></form></div>{% endfor %}</section>
+</div></div>{% endblock %}

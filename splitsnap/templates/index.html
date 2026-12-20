@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="hero"><div class="eyebrow">SHARED EXPENSES</div><h1>Good company.<br>Clear balances.</h1><p>Keep track of shared spending and see who owes whom.</p><a class="button" href="{{ url_for('main.new_group') }}">＋ Create a group</a></section>
+<section><div class="section-head"><h2>Your groups</h2><span class="muted">{{ groups|length }} {{ 'group' if groups|length == 1 else 'groups' }}</span></div>
+<div class="grid">{% for group in groups %}<a class="card group-card" href="{{ url_for('main.group', group_id=group.id) }}"><span class="eyebrow">GROUP</span><h3>{{ group.name }}</h3><p>{{ group.description or 'Shared expense group' }}</p><span class="accent">Open group →</span></a>
+{% else %}<div class="card empty">No groups yet. Create your first group to start tracking expenses.</div>{% endfor %}</div></section>
+{% endblock %}

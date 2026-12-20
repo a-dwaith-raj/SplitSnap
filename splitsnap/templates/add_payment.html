@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block content %}
+<a class="back" href="{{ url_for('main.group', group_id=group.id) }}">← {{ group.name }}</a>
+<section class="card form-card"><div class="eyebrow">RECORD A TRANSFER</div><h1>Confirm payment</h1>
+<p>Record a payment only after it has happened. This demo does not move money.</p>
+{% if suggestions %}
+<form method="post" id="payment-form"><input type="hidden" name="reference" value="{{ reference }}">
+<label>Suggested transfer<select name="transfer" id="transfer">{% for s in suggestions %}
+{% set key = s['from'] ~ ':' ~ s.to %}
+<option value="{{ key }}" data-amount="{{ amount_input(s.amount) }}" {% if request.form.get('transfer') == key %}selected{% endif %}>{{ names[s['from']] }} → {{ names[s.to] }} · {{ s.amount|money }}</option>
+{% endfor %}</select></label>
+<label>Amount paid (₹)<input name="amount" id="payment-amount" required inputmode="decimal" value="{{ request.form.get('amount', amount_input(suggestions[0].amount)) }}"></label>
+<label>Payment date<input type="date" name="date" required value="{{ request.form.get('date', today) }}"></label>
+<label>Note <span class="muted">optional</span><input name="note" maxlength="500" value="{{ request.form.get('note', '') }}" placeholder="e.g. Cash transfer"></label>
+<label class="check"><input type="checkbox" name="confirmed" value="yes" required> I confirm this payment has already happened.</label>
+<button>Confirm payment</button></form>
+{% else %}<div class="empty">There are no outstanding transfers to confirm.</div>{% endif %}</section>
+{% endblock %}

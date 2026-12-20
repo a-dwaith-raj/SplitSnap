@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block content %}
+{% set initial = initial|default({}) %}
+{% set values = request.form if request.method == 'POST' else initial %}
+{% set selected = request.form.getlist('participants') if request.method == 'POST' else initial.get('participants', []) %}
+<a class="back" href="{{ url_for('main.group', group_id=group.id) }}">← {{ group.name }}</a>
+<section class="card form-card"><div class="eyebrow">{{ 'EDIT ENTRY' if editing else 'NEW ENTRY' }}</div><h1>{{ 'Edit expense' if editing else 'Add expense' }}</h1>
+{% if members %}
+<form method="post" id="expense-form">
+{% if editing %}<input type="hidden" name="expense_uuid" value="{{ expense_identity.expense_uuid }}"><input type="hidden" name="revision" value="{{ expense_identity.revision }}">{% endif %}
+<label>Description<input name="description" required maxlength="120" value="{{ values.get('description', '') }}" placeholder="e.g. Dinner"></label>
+<div class="fields"><label>Amount (₹)<input name="amount" required inputmode="decimal" value="{{ values.get('amount', '') }}" placeholder="0.00"></label>
+<label>Date<input type="date" name="date" required value="{{ values.get('date', today) }}"></label></div>
+<div class="fields"><label>Category<select name="category">{% for c in categories %}<option {% if values.get('category') == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+<label>Paid by<select name="payer">{% for m in members if m.can_pay is not defined or m.can_pay %}<option value="{{ m.id }}" {% if values.get('payer') == m.id|string %}selected{% endif %}>{{ m.name }}{% if not m.is_active %} (inactive, historical){% endif %}</option>{% endfor %}</select></label></div>
+<label>Split method<select name="split_type" id="split-type"><option value="equal">Equal split</option><option value="custom" {% if values.get('split_type') == 'custom' %}selected{% endif %}>Custom amounts</option></select></label>
+<fieldset><legend>Participants</legend>
+{% for m in members if m.can_participate is not defined or m.can_participate %}<div class="participant"><label class="check"><input type="checkbox" name="participants" value="{{ m.id }}" {% if (not values and not editing) or m.id|string in selected %}checked{% endif %}> {{ m.name }}{% if not m.is_active %} (inactive, historical){% endif %}</label>
+<label class="share">Share for {{ m.name }}<input name="share_{{ m.id }}" inputmode="decimal" placeholder="₹ 0.00" value="{{ values.get('share_' ~ m.id, '') }}"></label></div>{% endfor %}</fieldset>
+{% if editing %}<p>Historical members remain selected until you change them. Confirmed payments will be preserved.</p>{% endif %}
+<button>Save expense</button></form>
+{% else %}<p>Add an active member before recording an expense.</p>{% endif %}</section>{% endblock %}

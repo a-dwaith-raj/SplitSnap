@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card form-card"><div class="eyebrow">CONFIRM DELETION</div><h1>Delete expense?</h1>
+<p>Delete {{ expense.description }} ({{ expense.amount_paise|money }})? Its shares will be removed. Confirmed payments will remain and balances will be recalculated.</p>
+<form method="post"><input type="hidden" name="expense_uuid" value="{{ expense.expense_uuid }}"><input type="hidden" name="revision" value="{{ expense.revision }}">
+<div class="actions"><button>Delete expense</button><a href="{{ url_for('main.expense_detail', group_id=group.id, expense_id=expense.id) }}">Cancel</a></div></form></div>
+{% endblock %}

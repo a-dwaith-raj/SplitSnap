@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block content %}
+<a class="back" href="{{ url_for('main.history', group_id=group.id) }}">← Expense history</a>
+<div class="card form-card"><div class="eyebrow">EXPENSE DETAILS</div><h1>{{ expense.description }}</h1>
+<div class="stat primary"><span>Amount</span><strong>{{ expense.amount_paise|money }}</strong></div>
+<div class="row"><span>Date</span><b>{{ expense.expense_date }}</b></div>
+<div class="row"><span>Category</span><b>{{ expense.category }}</b></div>
+<div class="row"><span>Paid by</span><b>{{ names[expense.payer_id] }}</b></div>
+<div class="row"><span>Split</span><b>{{ expense.split_type }}</b></div>
+<h2>Participants</h2>{% for id, share in expense.shares.items() %}<div class="row"><span>{{ names[id] }}</span><b>{{ share|money }}</b></div>{% endfor %}
+<div class="actions"><a class="button" href="{{ url_for('main.edit_expense', group_id=group.id, expense_id=expense.id) }}">Edit expense</a>
+<a href="{{ url_for('main.delete_expense', group_id=group.id, expense_id=expense.id) }}">Delete expense</a></div></div>
+{% endblock %}

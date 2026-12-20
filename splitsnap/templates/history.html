@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block content %}<a class="back" href="{{ url_for('main.group', group_id=group.id) }}">← {{ group.name }}</a>
+<div class="eyebrow">GROUP RECORDS</div><h1>Expense history</h1><section class="card">
+{% for e in expenses %}<div class="row"><div><a href="{{ url_for('main.expense_detail', group_id=group.id, expense_id=e.id) }}"><b>{{ e.description }}</b></a><div class="muted detail">{{ e.expense_date }} · {{ e.category }} · Paid by {{ names[e.payer_id] }} · {{ e.split_type }}</div><div class="detail">{% for id, share in e.shares.items() %}{{ names[id] }} {{ share|money }}{% if not loop.last %} · {% endif %}{% endfor %}</div></div><b>{{ e.amount_paise|money }}</b></div>
+{% else %}<div class="empty">No expenses recorded yet.</div>{% endfor %}</section>{% endblock %}
