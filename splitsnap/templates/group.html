@@ -16,13 +16,15 @@
 {% else %}<div class="empty">No expenses yet. Add an expense once members are ready.</div>{% endfor %}</section>
 </div><div>
 <section class="card"><h2>Settlement suggestions</h2><p class="muted">Suggestions reflect confirmed payments. A suggestion alone does not record a payment.</p>
-{% if suggestions %}<a class="button" href="{{ url_for('main.new_payment', group_id=group.id) }}">Confirm a payment</a>{% endif %}
+{% if can_pay %}<a class="button" href="{{ url_for('main.new_payment', group_id=group.id) }}">Confirm a payment</a>{% endif %}
 {% for s in suggestions %}<div class="row"><div><b>{{ names[s['from']] }} → {{ names[s.to] }}</b></div><b>{{ s.amount|money }}</b></div>
 {% else %}<div class="empty">No outstanding balances to settle.</div>{% endfor %}</section>
 <section class="card"><div class="section-head"><h2>Confirmed payments</h2><a href="{{ url_for('main.payment_history', group_id=group.id) }}">View all →</a></div>
 {% for p in payments|reverse %}<div class="row"><span>{{ names[p.sender_id] }} → {{ names[p.receiver_id] }}</span><b>{{ p.amount_paise|money }}</b></div>
 {% else %}<div class="empty">No payments confirmed yet.</div>{% endfor %}</section>
-<section class="card"><h2>Manage members</h2>
-<form method="post" action="{{ url_for('main.add_member', group_id=group.id) }}"><label>Member name<input name="name" required maxlength="80" placeholder="Enter a name"></label><button>Add member</button></form>
-{% for m in members if m.is_active %}<div class="row"><span>{{ m.name }}</span><form method="post" action="{{ url_for('main.remove_member', group_id=group.id, member_id=m.id) }}"><button class="text-button" data-confirm="Deactivate this member? Their history will remain.">Remove</button></form></div>{% endfor %}</section>
+{% if g.membership.role == 'admin' %}<section class="card"><h2>Manage members</h2><p class="actions"><a href="{{ url_for('invites.manage', group_id=group.id) }}">Invite people →</a><a href="{{ url_for('main.group_access', group_id=group.id) }}">Access and roles →</a></p>
+<form method="post" action="{{ url_for('main.add_member', group_id=group.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Member name<input name="name" required maxlength="80" placeholder="Enter a name"></label><button>Add member</button></form>
+{% for m in members if m.is_active %}<div class="row"><span>{{ m.name }}</span><form method="post" action="{{ url_for('main.remove_member', group_id=group.id, member_id=m.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-button" data-confirm="{{ 'This also removes their account access. History will remain.' if m.id in linked else 'Deactivate this member? Their history will remain.' }}">Remove</button></form></div>{% endfor %}</section>{% endif %}
+<section class="card"><h2>Your membership</h2><p class="muted">Leaving removes your access. Balances and records stay with the group.</p>
+<form method="post" action="{{ url_for('main.leave_group', group_id=group.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-button" data-confirm="Leave this group? Any unsettled balance stays on record.">Leave group</button></form></section>
 </div></div>{% endblock %}

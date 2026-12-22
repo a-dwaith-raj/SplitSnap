@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from helpers import signed_in_client
 from splitsnap import create_app
 
 
@@ -10,7 +11,7 @@ class RouteTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.path = str(Path(self.temp.name) / "test.sqlite")
         self.app = create_app({"TESTING": True, "DATABASE": self.path})
-        self.client = self.app.test_client()
+        self.client = signed_in_client(self.app)
 
     def tearDown(self):
         self.temp.cleanup()
@@ -27,7 +28,7 @@ class RouteTests(unittest.TestCase):
         }, follow_redirects=True)
         self.assertIn(b"Lunch", response.data)
         self.client.post("/groups/1/members/2/remove")
-        restarted = create_app({"TESTING": True, "DATABASE": self.path}).test_client()
+        restarted = signed_in_client(create_app({"TESTING": True, "DATABASE": self.path}))
         page = restarted.get("/groups/1")
         self.assertIn(b"Inactive", page.data)
         self.assertIn(b"Lunch", restarted.get("/groups/1/expenses").data)

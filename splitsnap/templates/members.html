@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Access · {{ group.name }} · SplitSnap{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('main.group', group_id=group.id) }}">← {{ group.name }}</a>
+<div class="eyebrow">GROUP ACCESS</div><h1>Access and roles</h1>
+<p class="aside"><a href="{{ url_for('invites.manage', group_id=group.id) }}">Invite people →</a></p>
+<section class="card">
+{% for person in people %}
+<div class="row"><div><b>{{ person.name }}</b> <small>{{ person.role if person.status == 'active' else person.status }}{% if not person.is_active %} · account disabled{% endif %}</small>
+<div class="muted detail">{{ person.email }} · participant: {{ person.participant }}</div></div>
+<div class="actions">
+{% if person.status == 'active' %}
+<form method="post" action="{{ url_for('main.change_role', group_id=group.id, membership_id=person.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="role" value="{{ 'member' if person.role == 'admin' else 'admin' }}"><button class="text-button">{{ 'Make member' if person.role == 'admin' else 'Make admin' }}</button></form>
+{% if person.user_id != g.user.id %}<form method="post" action="{{ url_for('main.remove_membership', group_id=group.id, membership_id=person.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-button" data-confirm="Remove their access? Financial history will remain.">Remove</button></form>{% endif %}
+{% elif person.status == 'removed' %}
+<form method="post" action="{{ url_for('main.restore_membership', group_id=group.id, membership_id=person.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-button">Restore</button></form>
+{% endif %}
+</div></div>
+{% endfor %}
+</section>
+{% endblock %}

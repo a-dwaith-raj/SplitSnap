@@ -1,6 +1,7 @@
 from datetime import date
 from uuid import uuid4
 
+from . import accounts
 from .db import get_db
 from .expense_rules import validate_expense
 from .payments import calculate_ledger, validate_suggestion
@@ -18,10 +19,21 @@ def group(group_id):
     return get_db().execute("SELECT * FROM groups WHERE id = ?", (group_id,)).fetchone()
 
 
-def create_group(name, description):
+def groups_for(user_id):
+    return get_db().execute(
+        """SELECT g.*, m.role FROM groups g JOIN group_memberships m ON m.group_id = g.id
+           WHERE m.user_id = ? AND m.status = 'active' ORDER BY g.id DESC""", (user_id,)).fetchall()
+
+
+def create_group(name, description, owner=None):
+    """With an owner (a user row), create their participant and admin membership too."""
     db = get_db()
     with db:
-        return db.execute("INSERT INTO groups (name, description) VALUES (?, ?)", (name, description)).lastrowid
+        group_id = db.execute("INSERT INTO groups (name, description) VALUES (?, ?)", (name, description)).lastrowid
+        if owner is not None:
+            member_id = accounts.add_participant(db, group_id, owner["name"])
+            accounts.insert_membership(db, group_id, owner["id"], member_id, "admin")
+        return group_id
 
 
 def members(group_id):

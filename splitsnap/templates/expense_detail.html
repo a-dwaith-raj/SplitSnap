@@ -8,6 +8,6 @@
 <div class="row"><span>Paid by</span><b>{{ names[expense.payer_id] }}</b></div>
 <div class="row"><span>Split</span><b>{{ expense.split_type }}</b></div>
 <h2>Participants</h2>{% for id, share in expense.shares.items() %}<div class="row"><span>{{ names[id] }}</span><b>{{ share|money }}</b></div>{% endfor %}
-<div class="actions"><a class="button" href="{{ url_for('main.edit_expense', group_id=group.id, expense_id=expense.id) }}">Edit expense</a>
-<a href="{{ url_for('main.delete_expense', group_id=group.id, expense_id=expense.id) }}">Delete expense</a></div></div>
+{% if g.membership.role == 'admin' %}<div class="actions"><a class="button" href="{{ url_for('main.edit_expense', group_id=group.id, expense_id=expense.id) }}">Edit expense</a>
+<a href="{{ url_for('main.delete_expense', group_id=group.id, expense_id=expense.id) }}">Delete expense</a></div>{% endif %}</div>
 {% endblock %}

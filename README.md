@@ -2,7 +2,7 @@
 
 **Split expenses. Settle smarter. Stay friends.**
 
-SplitSnap is a local portfolio demo for friends and roommates who share costs.
+SplitSnap is a portfolio demo for friends and roommates who share costs.
 It brings expenses, individual balances and suggested repayments into one
 workspace. The project demonstrates a small Flask application with a
 transactional SQLite ledger and a responsive, server-rendered interface.
@@ -13,10 +13,14 @@ transactional SQLite ledger and a responsive, server-rendered interface.
 
 [Home](docs/screenshots/home.jpg) · [Mobile dashboard](docs/screenshots/mobile-dashboard.jpg) · [Payment confirmation](docs/screenshots/payment.jpg)
 
-The screenshots show the fictional Weekend Trip workspace.
+The screenshots show the fictional Weekend Trip workspace in version 1, before
+accounts were added.
 
 ## Features
 
+- Register, sign in, and manage your profile and password.
+- Keep groups private, with admin and member roles.
+- Invite people with expiring, revocable links.
 - Create groups and manage financial participants.
 - Record, inspect, edit and delete expenses.
 - Split expenses equally or assign custom amounts.
@@ -28,15 +32,19 @@ The screenshots show the fictional Weekend Trip workspace.
 ## Technology
 
 Python, Flask, SQLite, Jinja2, HTML, CSS, vanilla JavaScript and Python unittest.
-Flask is the only direct dependency.
+Direct dependencies are Flask, Flask-WTF (CSRF protection) and Flask-Limiter.
 
 ## Architecture
 
 | Component | Responsibility |
 | --- | --- |
 | `app.py`, `splitsnap/__init__.py` | Local entry point and application factory |
-| `splitsnap/routes.py` | Request handling, forms and rendering |
-| `splitsnap/db.py`, `schema.sql` | SQLite connections and initial schema |
+| `splitsnap/routes.py` | Group, expense and payment requests |
+| `splitsnap/auth.py`, `accounts.py` | Sign-in, sessions, accounts and memberships |
+| `splitsnap/access.py` | Permission checks |
+| `splitsnap/invites.py` | Invitation links |
+| `splitsnap/cli.py` | Operator commands |
+| `splitsnap/db.py`, `schema.sql`, `auth_schema.py` | SQLite connections and schema |
 | `splitsnap/store.py` | Persistence, transactions and consistent dashboard reads |
 | `splitsnap/finance.py` | Money parsing, splits, balances and settlement suggestions |
 | `splitsnap/payments.py` | Payment-adjusted accounting |
@@ -63,7 +71,9 @@ UUIDs and revision counters detect stale edit and deletion forms.
 
 ## Install and run
 
-Python 3.12 was used for Windows verification. From the project directory:
+Version 1 was verified on Windows with Python 3.12. Version 2 was tested on Linux
+with Python 3.12 and has not yet been verified on Windows. If you already have a
+version 1 database, migrate it first (see below). From the project directory:
 
 ### Windows PowerShell
 
@@ -83,36 +93,74 @@ python3 -m venv .venv
 .venv/bin/python app.py
 ~~~
 
-Open http://127.0.0.1:5000. Stop the server with Ctrl+C. The Unix commands follow
-the same Python entry points and have not been verified on those operating systems.
+Open http://127.0.0.1:5000. Stop the server with Ctrl+C. The macOS commands have not
+been verified.
 
-The app initializes `instance/portfolio-demo.sqlite` on first startup.
-Seeding is optional and explicit. Repeating the seed command leaves an existing
-Weekend Trip group unchanged. Without a seed, the home page starts empty.
+The app initializes `instance/portfolio-demo.sqlite` on first startup. Without a
+seed, create an account to begin.
 
-### Existing databases
+## Demo accounts (local development only)
 
-Stop the app before migrating an older database. Choose a backup path that does
-not already exist.
+The seed creates a Weekend Trip with four fictional accounts:
+
+| Email | Role |
+| --- | --- |
+| `alex@example.com` | Admin |
+| `sam@example.com` | Member |
+| `jordan@example.com` | Member |
+| `taylor@example.com` | Member |
+
+The password for all four is `splitsnap-demo-only`. It is public, so never seed a
+database that other people can reach. The seed refuses to run when
+`SPLITSNAP_ENV=production`, runs only when you invoke it, never changes an
+existing account, and never links accounts to a group that already exists.
+
+## Configuration
+
+Set these in your shell or host settings. `.env.example` lists them but is not
+loaded automatically.
+
+| Variable | Purpose |
+| --- | --- |
+| `SPLITSNAP_SECRET_KEY` | Signs session cookies. Without it, a temporary key is used and a restart signs everyone out. |
+| `SPLITSNAP_ENV` | `production` requires a secret of 32 or more characters, sends HTTPS-only cookies and HSTS. |
+| `SPLITSNAP_TRUSTED_HOSTS` | Comma-separated host names the app accepts. Set it in production. |
+
+Generate a secret with `python -c "import secrets; print(secrets.token_hex(32))"`.
+
+## Upgrading a version 1 database
+
+Version 2 refuses to start on a version 1 database until you migrate it. Stop the
+app, then choose a backup path that does not exist yet:
 
 ~~~powershell
-.\.venv\Scripts\python.exe -m splitsnap.migrate --database instance/portfolio-demo.sqlite --backup instance/portfolio-before-identity.sqlite
+.\.venv\Scripts\python.exe -m splitsnap.migrate --database instance/portfolio-demo.sqlite --backup instance/portfolio-before-auth.sqlite
 ~~~
 
-For a separate older `instance/splitsnap.sqlite`, substitute that database path
-and a new backup path. The migration preserves existing IDs, shares and payments,
-adds missing payment metadata and expense identities, and checks references.
-Keep the backup. The app does not automatically migrate existing databases.
+The migration adds three tables inside one transaction. It does not change your
+groups, members, expenses, shares or payments. To return to version 1, restore the
+backup; anything entered after the migration is lost.
+
+Existing groups have no owner and stay hidden until an admin is assigned. Register
+the account first, then run:
+
+~~~powershell
+.\.venv\Scripts\python.exe -m flask --app app splitsnap legacy-groups
+.\.venv\Scripts\python.exe -m flask --app app splitsnap assign-admin --group-id 1 --email you@example.com --member-id 1
+~~~
+
+Use `--new-member` instead of `--member-id` if the admin is not already a
+participant. `add-member` takes the same options and adds a normal member.
 
 ## Demo walkthrough
 
-1. Run the seed command and start the app.
+1. Seed, start the app and sign in as Alex.
 2. Open **Weekend Trip** to inspect expenditure and balances.
-3. Choose **Add expense** and select participants and a split method.
-4. Open an expense to edit it or confirm its permanent deletion.
-5. Choose **Confirm a payment**, select a suggested transfer and record an
-   amount already paid. No money is transferred by the application.
-6. Review **Confirmed payments** and the updated settlement suggestions.
+3. Add an expense, then open it to edit or delete it.
+4. Choose **Confirm a payment** and record an amount already paid. The app does
+   not transfer money.
+5. Open **Invite people**, create a link, and open it in a private window.
+6. Sign in as Sam to see the member view.
 
 ## Tests
 
@@ -122,22 +170,42 @@ Keep the backup. The app does not automatically migrate existing databases.
 
 On macOS or Linux, use `.venv/bin/python -m unittest discover -s tests -v`.
 Tests use temporary databases and cover financial calculations, workflows,
-migration preservation, stale forms, rollback and concurrent ledger reads.
+migration, authentication, permissions, invitations, the demo seed and request
+hardening. Unset `SPLITSNAP_ENV` before running them.
 
-## Limitations
+## Production requirements
 
-This is a local portfolio demo using fictional data. It has no authentication,
-private account isolation, group invitations or production multi-user
-authorization. Anyone using the running app can view and change its data.
-Expense deletion is permanent. Revision counters detect conflicts and do not
-provide a complete historical revision log. There are no online payments,
-synchronization or multiple currencies. Do not expose the development server.
+This project has not been deployed or independently reviewed. Sign-in alone does
+not make it production-ready. Before exposing it:
+
+- Serve it only over HTTPS, behind a production WSGI server. Do not use `app.py`
+  or the Flask development server.
+- Set all three environment variables above and keep the secret out of Git.
+- Call `create_app()` with a database outside the demo file, and restrict who can
+  read the database and its backups.
+- Give rate limiting shared storage (`RATELIMIT_STORAGE_URI`), and configure
+  proxy headers so limits and invitation links see real addresses and HTTPS.
+- Arrange backups, monitoring and dependency updates.
+- Never seed it. There is deliberately no web route that creates an admin for an
+  existing group; operators use the commands above after verifying ownership.
+
+## Known limitations
+
+- No email verification, password reset or multi-factor authentication.
+- Registration and email changes reveal whether an email is already used.
+- No screen or command to disable an account or delete a group.
+- Rate-limit counts reset on restart and are per process. Simultaneous requests
+  can allow a few extra attempts.
+- Anyone holding a valid invitation link sees the group name and can join.
+- A member can record an expense with any participant as payer. A sender or
+  receiver can record a payment without the other person's approval.
+- Expense deletion is permanent and there is no revision log.
+- No online payments, synchronization or multiple currencies.
 
 ## Future improvements
 
-Possible future work includes an expense revision log and additional
-accessibility testing. A multi-user version would require a separately designed
-and reviewed account and access model.
+An expense revision log, password reset, account administration and an
+accessibility audit.
 
 ## License
 

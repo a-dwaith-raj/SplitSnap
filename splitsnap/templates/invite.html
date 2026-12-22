@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}Invitation · SplitSnap{% endblock %}
+{% block content %}
+<section class="card form-card"><div class="eyebrow">GROUP INVITATION</div>
+{% if invitation %}
+<h1>Join {{ invitation.group_name }}?</h1>
+{% if g.user %}
+<p>You are signed in as {{ g.user.normalized_email }}. Nothing happens until you choose Join.</p>
+<form method="post" action="{{ url_for('invites.join') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Join group</button></form>
+<form method="post" action="{{ url_for('invites.dismiss') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-button">Not now</button></form>
+{% else %}
+<p>Sign in or create an account first. You can confirm afterwards.</p>
+<div class="actions"><a class="button" href="{{ url_for('auth.login', next=url_for('invites.landing')) }}">Sign in</a>
+<a href="{{ url_for('auth.register', next=url_for('invites.landing')) }}">Create account</a></div>
+{% endif %}
+{% elif invalid %}
+<h1>Invitation unavailable</h1><p role="alert">{{ invalid }}</p><p>It may have expired, been revoked or been used up.</p>
+{% else %}
+<h1>Open an invitation</h1><p>Paste the invitation link or code you were sent.</p>
+{% endif %}
+<form method="post" action="{{ url_for('invites.submit') }}" data-invite-form><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>{{ 'Have a different link?' if invitation else 'Invitation link or code' }}<input name="token" required maxlength="500" autocomplete="off"></label>
+<button class="text-button">Check invitation</button></form>
+</section>
+{% endblock %}

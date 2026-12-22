@@ -2,6 +2,6 @@
 {% block content %}
 <a class="back" href="{{ url_for('main.index') }}">← Your groups</a>
 <section class="card form-card"><div class="eyebrow">GET STARTED</div><h1>Create a group</h1><p>Give your shared space a name.</p>
-<form method="post"><label>Group name<input name="name" required maxlength="80" value="{{ request.form.get('name', '') }}" placeholder="e.g. Flatmates"></label>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Group name<input name="name" required maxlength="80" value="{{ request.form.get('name', '') }}" placeholder="e.g. Flatmates"></label>
 <label>Description <span class="muted">optional</span><textarea name="description" maxlength="500" rows="3">{{ request.form.get('description', '') }}</textarea></label>
 <button>Create group</button></form></section>{% endblock %}

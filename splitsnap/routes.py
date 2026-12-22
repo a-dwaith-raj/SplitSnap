@@ -1,9 +1,10 @@
 from datetime import date
 from uuid import UUID, uuid4
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
-from . import finance, store
+from . import accounts, finance, store
+from .access import admin_required
 from .expense_rules import CATEGORIES
 
 bp = Blueprint("main", __name__)
@@ -30,7 +31,7 @@ def money(value):
 
 @bp.get("/")
 def index():
-    return render_template("index.html", groups=store.groups())
+    return render_template("index.html", groups=store.groups_for(g.user["id"]))
 
 
 @bp.route("/groups/new", methods=["GET", "POST"])
@@ -41,7 +42,7 @@ def new_group():
             description = request.form.get("description", "").strip()
             if len(description) > 500:
                 raise ValueError("Description must be at most 500 characters.")
-            group_id = store.create_group(name, description)
+            group_id = store.create_group(name, description, owner=g.user)
             flash("Group created.")
             return redirect(url_for("main.group", group_id=group_id))
         except ValueError as error:
@@ -57,11 +58,22 @@ def group(group_id):
     item, members, expenses, payments, balances, suggestions = snapshot
     return render_template("group.html", group=item, members=members, balances=balances,
                            names={m["id"]: m["name"] for m in members}, recent=expenses[:5],
-                           suggestions=suggestions, payments=payments[-5:],
+                           suggestions=suggestions, payments=payments[-5:], can_pay=bool(payable(suggestions)),
+                           linked={m["financial_member_id"] for m in accounts.memberships(group_id)
+                                   if m["status"] == "active"},
                            total=sum(e["amount_paise"] for e in expenses))
 
 
+def payable(suggestions):
+    """Transfers the signed-in account may record: any for admins, otherwise their own."""
+    if g.membership["role"] == "admin":
+        return suggestions
+    mine = g.membership["financial_member_id"]
+    return [s for s in suggestions if mine in (s["from"], s["to"])]
+
+
 @bp.post("/groups/<int:group_id>/members")
+@admin_required
 def add_member(group_id):
     require_group(group_id)
     try:
@@ -76,8 +88,14 @@ def add_member(group_id):
 
 
 @bp.post("/groups/<int:group_id>/members/<int:member_id>/remove")
+@admin_required
 def remove_member(group_id, member_id):
     require_group(group_id)
+    linked = next((m for m in accounts.memberships(group_id)
+                   if m["financial_member_id"] == member_id and m["status"] == "active"), None)
+    if linked:
+        # Deactivating a participant with an account also removes their access.
+        return remove_access(group_id, linked["id"])
     if not store.deactivate_member(group_id, member_id):
         abort(404)
     flash("Member deactivated. Financial history is preserved.")
@@ -149,6 +167,7 @@ def expense_detail(group_id, expense_id):
 
 
 @bp.route("/groups/<int:group_id>/expenses/<int:expense_id>/edit", methods=["GET", "POST"])
+@admin_required
 def edit_expense(group_id, expense_id):
     item = require_expense(group_id, expense_id)
     members = []
@@ -186,6 +205,7 @@ def edit_expense(group_id, expense_id):
 
 
 @bp.route("/groups/<int:group_id>/expenses/<int:expense_id>/delete", methods=["GET", "POST"])
+@admin_required
 def delete_expense(group_id, expense_id):
     item = require_expense(group_id, expense_id)
     if request.method == "POST":
@@ -219,13 +239,15 @@ def new_payment(group_id):
                 sender, receiver = (int(v) for v in request.form.get("transfer", "").split(":"))
             except ValueError:
                 raise ValueError("Choose a valid suggested transfer.") from None
+            if not payable([{"from": sender, "to": receiver}]):
+                abort(403)
             store.record_payment(group_id, sender, receiver, finance.parse_payment_money(request.form.get("amount", "")),
                                  reference, request.form.get("date", ""), request.form.get("note", ""))
             flash("Payment confirmed and balances updated.")
             return redirect(url_for("main.payment_history", group_id=group_id))
         except ValueError as error:
             flash(str(error), "error")
-    return render_template("add_payment.html", group=item, suggestions=suggestions, reference=reference,
+    return render_template("add_payment.html", group=item, suggestions=payable(suggestions), reference=reference,
                            names={m["id"]: m["name"] for m in store.members(group_id)},
                            today=date.today().isoformat(), amount_input=amount_input)
 
@@ -241,3 +263,67 @@ def history(group_id):
     item = require_group(group_id)
     return render_template("history.html", group=item, expenses=store.expenses(group_id),
                            names={m["id"]: m["name"] for m in store.members(group_id)})
+
+
+@bp.get("/groups/<int:group_id>/access")
+@admin_required
+def group_access(group_id):
+    return render_template("members.html", group=require_group(group_id), people=accounts.memberships(group_id))
+
+
+def remove_access(group_id, membership_id):
+    if membership_id == g.membership["id"]:
+        flash("Use Leave group to remove yourself.", "error")
+    else:
+        try:
+            accounts.end_membership(group_id, membership_id, "removed")
+            flash("Access removed. Financial history is preserved.")
+        except LookupError:
+            abort(404)
+        except accounts.MembershipError as error:
+            flash(str(error), "error")
+    return redirect(url_for("main.group_access", group_id=group_id))
+
+
+@bp.post("/groups/<int:group_id>/access/<int:membership_id>/remove")
+@admin_required
+def remove_membership(group_id, membership_id):
+    return remove_access(group_id, membership_id)
+
+
+@bp.post("/groups/<int:group_id>/access/<int:membership_id>/restore")
+@admin_required
+def restore_membership(group_id, membership_id):
+    try:
+        accounts.restore(group_id, membership_id)
+        flash("Access restored.")
+    except LookupError:
+        abort(404)
+    return redirect(url_for("main.group_access", group_id=group_id))
+
+
+@bp.post("/groups/<int:group_id>/access/<int:membership_id>/role")
+@admin_required
+def change_role(group_id, membership_id):
+    try:
+        accounts.set_role(group_id, membership_id, request.form.get("role", ""))
+        flash("Role updated.")
+    except LookupError:
+        abort(404)
+    except accounts.MembershipError as error:
+        flash(str(error), "error")
+        return redirect(url_for("main.group_access", group_id=group_id))
+    # An admin who stepped down can no longer open the access page.
+    own = membership_id == g.membership["id"] and request.form.get("role") == "member"
+    return redirect(url_for("main.group" if own else "main.group_access", group_id=group_id))
+
+
+@bp.post("/groups/<int:group_id>/leave")
+def leave_group(group_id):
+    try:
+        accounts.end_membership(group_id, g.membership["id"], "left")
+    except accounts.MembershipError as error:
+        flash(str(error), "error")
+        return redirect(url_for("main.group", group_id=group_id))
+    flash("You left the group. Its financial history is preserved.")
+    return redirect(url_for("main.index"))

@@ -25,3 +25,25 @@ if (transfer) {
     document.querySelector('#payment-amount').value = transfer.selectedOptions[0].dataset.amount;
   });
 }
+
+// The invitation token sits after "#", which browsers never send to the server.
+const inviteForm = document.querySelector('[data-invite-form]');
+function submitInvite() {
+  if (!inviteForm || location.hash.length < 2) return;
+  inviteForm.elements.token.value = location.hash.slice(1);
+  history.replaceState(null, '', location.pathname);
+  inviteForm.requestSubmit();
+}
+window.addEventListener('hashchange', submitInvite);
+submitInvite();
+
+// Without JavaScript or clipboard access the link can still be selected by hand.
+document.querySelectorAll('[data-copy]').forEach(button => {
+  if (!navigator.clipboard) return;
+  button.hidden = false;
+  button.addEventListener('click', () => {
+    navigator.clipboard.writeText(document.querySelector(button.dataset.copy).value)
+      .then(() => { button.textContent = 'Copied'; })
+      .catch(() => { button.textContent = 'Copy failed: select the link'; });
+  });
+});

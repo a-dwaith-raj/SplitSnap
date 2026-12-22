@@ -19,24 +19,41 @@ def close_db(_error=None):
 
 
 def init_db():
-    db = get_db()
-    existing = db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'expenses'").fetchone()
-    if existing:
-        from .migrate import EXPENSE_VERSION, VERSION
+    """Create an empty database, or check that an existing one is current. Never migrates."""
+    from .auth_schema import AUTH_STATEMENTS, AUTH_TABLES, AUTH_VERSION
+    from .migrate import EXPENSE_VERSION, VERSION
 
-        expense_columns = {row["name"] for row in db.execute("PRAGMA table_info(expenses)")}
-        payment_columns = {row["name"] for row in db.execute("PRAGMA table_info(confirmed_payments)")}
+    known = {VERSION, EXPENSE_VERSION, AUTH_VERSION}
+    db = get_db()
+    with db:
+        # The write lock stops two starting processes from both seeing an empty database.
+        if not _tables(db):
+            db.execute("BEGIN IMMEDIATE")
+        tables = _tables(db)
+        if not tables:
+            # schema.sql has no semicolons inside statements, so a plain split is safe.
+            baseline = Path(__file__).with_name('schema.sql').read_text(encoding='utf-8')
+            for statement in (*filter(str.strip, baseline.split(';')), *AUTH_STATEMENTS):
+                db.execute(statement)
+            db.execute("CREATE TABLE schema_migrations (version TEXT PRIMARY KEY)")
+            db.executemany("INSERT INTO schema_migrations (version) VALUES (?)",
+                           [(version,) for version in sorted(known)])
+            return
         versions = set()
-        if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'").fetchone():
+        if "schema_migrations" in tables:
             versions = {row["version"] for row in db.execute("SELECT version FROM schema_migrations")}
-        if (not {"expense_uuid", "revision"} <= expense_columns
-                or not {"payment_date", "note"} <= payment_columns
-                or versions - {VERSION, EXPENSE_VERSION}):
-            raise RuntimeError("Unsupported SplitSnap database schema. Stop the app, back up the database "
-                               "and follow the migration instructions in README.md.")
+        if versions - known:
+            raise RuntimeError("Unsupported SplitSnap database schema. It was made by a newer or different version.")
+        if versions != known or not set(AUTH_TABLES) <= tables:
+            raise RuntimeError("This database needs a migration. Stop the app and run "
+                               "python -m splitsnap.migrate as described in README.md.")
         if db.execute("SELECT 1 FROM expenses WHERE expense_uuid IS NULL LIMIT 1").fetchone():
             raise RuntimeError("Expense identities are missing. Stop the app and follow the migration instructions in README.md.")
-    db.executescript(Path(__file__).with_name('schema.sql').read_text(encoding='utf-8'))
+
+
+def _tables(db):
+    return {row[0] for row in db.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")}
 
 
 def init_app(app):

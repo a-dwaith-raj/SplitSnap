@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from uuid import uuid4
 
+from helpers import add_membership, signed_in_client
 from splitsnap import create_app, store
 from splitsnap.seed_demo import seed
 
@@ -11,13 +12,14 @@ class DemoWorkflowTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.app = create_app({"TESTING": True, "DATABASE": str(Path(self.temp.name) / "demo.sqlite")})
-        self.client = self.app.test_client()
+        self.client = signed_in_client(self.app)
         with self.app.app_context():
             seed()
             self.group = store.groups()[0]["id"]
             self.expense_id = store.expenses(self.group)[0]["id"]
             self.members = [m["id"] for m in store.members(self.group)]
             self.identity = store.expense_reference(self.group, self.expense_id)
+            add_membership(self.group, self.members[0])
 
     def tearDown(self):
         self.temp.cleanup()

@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
+from helpers import add_membership, signed_in_client
 from splitsnap import create_app, store
 from splitsnap.db import get_db
 from splitsnap.finance import parse_payment_money
@@ -18,7 +19,7 @@ class ReliabilityTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.path = Path(self.temp.name) / "test.sqlite"
         self.app = create_app({"TESTING": True, "DATABASE": str(self.path)})
-        self.client = self.app.test_client()
+        self.client = signed_in_client(self.app)
         with self.app.app_context():
             self.group = store.create_group("Trip", "")
             for name in ("A", "B", "C"):
@@ -28,6 +29,7 @@ class ReliabilityTests(unittest.TestCase):
                                "Food", "custom", {self.a: 40, self.b: 60})
             self.eid = store.expenses(self.group)[0]["id"]
             self.ref = store.expense_reference(self.group, self.eid)
+            add_membership(self.group, self.c)
 
     def tearDown(self):
         self.temp.cleanup()

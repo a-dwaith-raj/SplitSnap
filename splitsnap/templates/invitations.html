@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Invitations · {{ group.name }} · SplitSnap{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('main.group', group_id=group.id) }}">← {{ group.name }}</a>
+<div class="eyebrow">GROUP ACCESS</div><h1>Invitations</h1>
+{% if link %}<section class="card form-card" role="status"><h2>Copy this link now</h2><p class="muted">It will not be shown again. Anyone holding it can use it, so share it privately.</p>
+<label>Invitation link<input id="invite-link" readonly value="{{ link }}"></label><button type="button" data-copy="#invite-link" hidden>Copy link</button></section>{% endif %}
+<section class="card form-card"><h2>New invitation</h2>
+<form method="post" action="{{ url_for('invites.manage', group_id=group.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Expires after (days)<input type="number" name="days" min="1" max="30" value="7" required></label>
+<label>Maximum joins<input type="number" name="max_uses" min="1" max="100" value="10" required></label>
+<label>Link to an existing participant <span class="muted">limits the link to one use</span>
+<select name="target"><option value="">No, create a new participant</option>{% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+<button>Create invitation</button></form></section>
+<section class="card form-card"><h2>Sent invitations</h2>
+{% for item in invitations %}
+<div class="row"><div><b>{{ item.status|capitalize }}</b> <small>{{ item.successful_uses }} of {{ item.max_uses }} used</small>
+<div class="muted detail">Expires {{ item.expires_at }} UTC{% if item.target %} · for {{ item.target }}{% endif %}</div></div>
+{% if item.status == 'active' %}<form method="post" action="{{ url_for('invites.revoke', group_id=group.id, invitation_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-button" data-confirm="Revoke this invitation?">Revoke</button></form>{% endif %}
+</div>
+{% else %}<p class="muted">No invitations yet.</p>{% endfor %}
+</section>
+{% endblock %}

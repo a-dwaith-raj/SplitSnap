@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
 
+from helpers import add_membership, signed_in_client
 from splitsnap import create_app, store
 from splitsnap.db import get_db
 from splitsnap.finance import settlements
@@ -52,7 +53,9 @@ class LedgerTests(unittest.TestCase):
         self.assertTrue(all(v == 0 for v in self.nets().values()))
         self.assertEqual(store.ledger(self.group)[1], [])
         self.assertEqual(len(store.confirmed_payments(self.group)), 2)
-        self.assertIn(b"No outstanding balances", self.app.test_client().get(f"/groups/{self.group}").data)
+        client = signed_in_client(self.app)
+        add_membership(self.group, self.e)
+        self.assertIn(b"No outstanding balances", client.get(f"/groups/{self.group}").data)
 
     def test_multiple_creditors_debtors_and_zero(self):
         self.expense(self.a, {self.c: 60})
